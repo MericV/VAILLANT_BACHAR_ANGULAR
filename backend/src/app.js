@@ -10,7 +10,7 @@ import { TAG_PATTERN, User } from "./models/User.js";
 import { Track } from "./models/Track.js";
 import mongoose from "mongoose";
 import { DIFFICULTIES, INSTRUMENTS, Score } from "./models/Score.js";
-import { avatarById, coinsFor, SHOP } from "./catalog.js";
+import { avatarById, coinsEarned, maxScoreFor, SHOP } from "./catalog.js";
 import { Group, MAX_MEMBERS } from "./models/Group.js";
 import * as live from "./live.js";
 
@@ -768,28 +768,41 @@ export function createApp() {
       }
 
       // On note ses propres morceaux, ou ceux d'un membre de ses groupes (parties à plusieurs).
-      const track = await Track.findById(trackId).select("ownerId");
+      const track = await Track.findById(trackId).select("ownerId duration");
       if (!track || !(await canPlay(req.auth.sub, track.ownerId))) {
         return res.status(404).json({ message: "Piste inconnue" });
       }
-
-      // Chaque partie terminée rapporte des points, record battu ou non.
-      const coinsEarned = coinsFor(score, stars);
-      const player = await User.findByIdAndUpdate(req.auth.sub, { $inc: { coins: coinsEarned } }, { new: true });
-      const coins = player?.coins ?? 0;
-
-      const key = { userId: req.auth.sub, trackId, difficulty, instrument };
-      const previous = await Score.findOne(key);
-      if (previous && previous.score >= score) {
-        return res.json({ best: false, record: previous.toPublic(), coinsEarned, coins });
+      // Un score impossible pour la durée du morceau est refusé (voir MAX_POINTS_PER_SECOND).
+      if (score > maxScoreFor(track.duration)) {
+        return res.status(400).json({ message: "Score impossible pour ce morceau" });
       }
-      const record = await Score.findOneAndUpdate(
-        key,
-        { $set: { score, stars, accuracy, maxCombo } },
-        { new: true, upsert: true, runValidators: true },
-      );
+
+      // Mise à jour atomique : le filtre `score < nouveau score` ne laisse passer qu'une requête
+      // qui bat vraiment le record, même si la même partie est envoyée plusieurs fois en parallèle.
+      // S'il existe déjà un record supérieur ou égal, l'upsert tente une insertion que l'index
+      // unique refuse (E11000) : ce n'est pas un record. `previous` = l'ancien record, ou null.
+      const key = { userId: req.auth.sub, trackId, difficulty, instrument };
+      let previous;
+      try {
+        previous = await Score.findOneAndUpdate(
+          { ...key, score: { $lt: score } },
+          { $set: { score, stars, accuracy, maxCombo } },
+          { new: false, upsert: true, runValidators: true },
+        );
+      } catch (error) {
+        if (error?.code !== 11000) throw error;
+        const record = await Score.findOne(key);
+        const player = await User.findById(req.auth.sub).select("coins");
+        return res.json({ best: false, record: record.toPublic(), coinsEarned: 0, coins: player?.coins ?? 0 });
+      }
+
+      // Seul un nouveau record rapporte des points, et seulement l'écart avec l'ancien :
+      // renvoyer la même partie en boucle ne crédite plus rien.
+      const earned = coinsEarned(previous, score, stars);
+      const player = await User.findByIdAndUpdate(req.auth.sub, { $inc: { coins: earned } }, { new: true });
+      const record = await Score.findOne(key);
       console.log(`[scores] Nouveau record ${score} sur ${trackId} (${difficulty}) par ${req.auth.sub}`);
-      res.status(201).json({ best: true, record: record.toPublic(), coinsEarned, coins });
+      res.status(201).json({ best: true, record: record.toPublic(), coinsEarned: earned, coins: player?.coins ?? 0 });
     } catch (error) {
       console.error("[scores] Erreur d'enregistrement", error);
       next(error);

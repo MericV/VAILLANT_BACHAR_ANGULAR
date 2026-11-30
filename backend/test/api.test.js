@@ -6,7 +6,7 @@ import { createApp, titleFromFile, trackListOptions } from "../src/app.js";
 import { TAG_PATTERN, User } from "../src/models/User.js";
 import { Track } from "../src/models/Track.js";
 import { Score } from "../src/models/Score.js";
-import { AVATARS, avatarById, BACKGROUNDS, coinsFor, STARTER_AVATAR, STARTER_BACKGROUND } from "../src/catalog.js";
+import { AVATARS, avatarById, BACKGROUNDS, coinsEarned, coinsFor, MAX_POINTS_PER_SECOND, maxScoreFor, STARTER_AVATAR, STARTER_BACKGROUND } from "../src/catalog.js";
 
 let server, base;
 
@@ -235,6 +235,25 @@ test("schéma Score : un seul record par joueur, morceau, difficulté et instrum
 test("points : 1 pour 100 de score, plus 10 par étoile", () => {
   assert.equal(coinsFor(0, 0), 0);
   assert.equal(coinsFor(19_999, 3), 199 + 30);
+});
+
+test("points : seul un nouveau record rapporte, et seulement l'écart avec l'ancien", () => {
+  // Premier score : tout est crédité.
+  assert.equal(coinsEarned(null, 20_000, 3), 200 + 30);
+  // Record battu : seulement l'écart (230 -> 330).
+  assert.equal(coinsEarned({ score: 20_000, stars: 3 }, 30_000, 3), 100);
+  // Même partie renvoyée, ou moins bonne : rien (c'était la faille : points illimités en boucle).
+  assert.equal(coinsEarned({ score: 20_000, stars: 3 }, 20_000, 3), 0);
+  assert.equal(coinsEarned({ score: 20_000, stars: 3 }, 5_000, 5), 0);
+  // Jamais négatif, même si le nouveau record a moins d'étoiles.
+  assert.equal(coinsEarned({ score: 20_000, stars: 5 }, 20_100, 0), 0);
+});
+
+test("scores : plafond proportionnel à la durée du morceau", () => {
+  assert.equal(maxScoreFor(200), 200 * MAX_POINTS_PER_SECOND);
+  assert.equal(maxScoreFor(null), 600 * MAX_POINTS_PER_SECOND);
+  // L'ancien plafond (10 000 000) n'est plus atteignable sur un morceau de 3 minutes.
+  assert.ok(maxScoreFor(180) < 10_000_000);
 });
 
 test("catalogue : un avatar de départ gratuit, identifiants uniques", () => {

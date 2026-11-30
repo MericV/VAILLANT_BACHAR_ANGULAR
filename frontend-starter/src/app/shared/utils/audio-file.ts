@@ -62,7 +62,14 @@ export function formatDuration(seconds: number | null | undefined): string {
 export function measureDuration(file: File): Promise<number | null> {
   return new Promise((resolve) => {
     if (typeof Audio === 'undefined' || !URL.createObjectURL) return resolve(null);
-    const url = URL.createObjectURL(file);
+    let url: string;
+    try {
+      url = URL.createObjectURL(file);
+    } catch {
+      // Fichier illisible pour le navigateur (ou environnement de test) : durée inconnue,
+      // plutôt qu'une promesse rejetée que personne n'attend (`void measureDuration(...)`).
+      return resolve(null);
+    }
     const audio = new Audio();
     const done = (value: number | null) => {
       URL.revokeObjectURL(url);

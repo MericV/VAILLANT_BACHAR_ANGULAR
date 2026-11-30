@@ -69,3 +69,30 @@ export const SHOP = {
 export function coinsFor(score, stars) {
   return Math.floor(score / 100) + 10 * stars;
 }
+
+/**
+ * Points crédités pour une partie : seulement ce qui dépasse le record précédent.
+ * Rejouer (ou renvoyer) la même partie ne rapporte donc rien ; sans plafond, une boucle
+ * de requêtes suffisait à vider la boutique. Un premier score rapporte `coinsFor` en entier.
+ */
+export function coinsEarned(previous, score, stars) {
+  if (previous && previous.score >= score) return 0;
+  const already = previous ? coinsFor(previous.score, previous.stars) : 0;
+  return Math.max(0, coinsFor(score, stars) - already);
+}
+
+/**
+ * Plafond physique d'un score par seconde de musique, au-dessus de ce que le jeu permet :
+ * ≈ 12 notes/s en Expert (accords compris) × 100 points × 6 (multiplicateur de la basse)
+ * × 2 (Overdrive) ≈ 14 400. La partition étant générée dans le navigateur, le serveur ne peut
+ * pas recalculer le score : il refuse seulement les scores impossibles pour la durée du morceau.
+ */
+export const MAX_POINTS_PER_SECOND = 15_000;
+
+/** Durée supposée d'une piste importée avant le champ `duration` (10 minutes). */
+const UNKNOWN_DURATION_S = 600;
+
+/** Score maximal accepté pour un morceau de `duration` secondes (`null` si inconnue). */
+export function maxScoreFor(duration) {
+  return Math.ceil((duration ?? UNKNOWN_DURATION_S) * MAX_POINTS_PER_SECOND);
+}

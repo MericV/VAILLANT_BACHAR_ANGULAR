@@ -102,7 +102,10 @@
             <p class="hint">Enregistrement du score…</p>
           }
           @if (saved(); as result) {
-            <p class="coins">+{{ result.coinsEarned }} points pour la boutique</p>
+            <!-- Seul un nouveau record rapporte des points (l'écart avec l'ancien record). -->
+            @if (result.coinsEarned > 0) {
+              <p class="coins">+{{ result.coinsEarned }} points pour la boutique</p>
+            }
             @if (result.best) {
               <p class="record">Nouveau record !</p>
             } @else {

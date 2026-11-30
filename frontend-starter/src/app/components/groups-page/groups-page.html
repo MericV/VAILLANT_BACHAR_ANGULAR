@@ -40,7 +40,7 @@
     <form class="card" [formGroup]="friendForm" (ngSubmit)="addFriend()">
       <h2>Ajouter un ami</h2>
       <label>Identifiant de votre ami
-        <input formControlName="tag" maxlength="6" autocomplete="off" placeholder="Ex. #K7P2" class="code-input" />
+        <input formControlName="tag" maxlength="8" autocomplete="off" placeholder="Ex. #K7P2" class="code-input" />
         @if (tag.touched && tag.invalid) {
           <small class="error">L’identifiant fait 4 lettres ou chiffres, après le #.</small>
         }
