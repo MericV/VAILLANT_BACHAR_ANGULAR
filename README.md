@@ -1,12 +1,12 @@
 # Rockstar Academy
 
-![Scène « Concert rock » de Rockstar Academy, rendue dans Blender](frontend-starter/public/backgrounds/rock.webp)
+[![▶ Regarder la vidéo de démonstration de Rockstar Academy sur YouTube](https://img.youtube.com/vi/CYBkeorLp8Y/maxresdefault.jpg)](https://www.youtube.com/watch?v=CYBkeorLp8Y)
+
+**🎬 [Vidéo de démonstration sur YouTube](https://www.youtube.com/watch?v=CYBkeorLp8Y)** : cliquer sur l'image ci-dessus.
 
 > Apprendre la guitare en jouant **ses propres morceaux** dans un jeu de rythme, seul ou en groupe.
 
 **Auteurs :** Bilal BACHAR et Meric VAILLANT, M1 MIAGE SIRIS, UE Composants logiciels pour l'entreprise (Programmation Web).
-
-**🎬 Vidéo de démonstration :** [à ajouter](#) <!-- remplacer # par le lien de la vidéo -->
 
 ---
 
