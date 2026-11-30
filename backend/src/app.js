@@ -1091,7 +1091,12 @@ export function createApp() {
       if (!group) return res.status(404).json({ message: "Groupe inconnu" });
       const owners = new Map(group.members.map((m) => [String(m._id), m.name]));
       const tracks = await Track.find({ ownerId: { $in: [...owners.keys()] } }).sort({ createdAt: -1 }).limit(100);
-      res.json(tracks.map((t) => ({ ...t.toPublic(), ownerName: owners.get(String(t.ownerId)) })));
+      // Le catalogue commun est jouable par tous (canPlay) : on le propose aussi au salon, après les morceaux des membres.
+      const base = await Track.find({ base: true }).sort({ title: 1 });
+      res.json([
+        ...tracks.map((t) => ({ ...t.toPublic(), ownerName: owners.get(String(t.ownerId)) })),
+        ...base.map((t) => ({ ...t.toPublic(), ownerName: "Catalogue" })),
+      ]);
     } catch (error) {
       console.error("[groups] Erreur de lecture des morceaux", error);
       next(error);
